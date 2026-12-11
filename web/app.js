@@ -255,7 +255,8 @@ function nivoZone(id) {
   const o = sc ? sc.opterecenje : opterecenjeZone(id);
   if (o === null) return null;
   const n = KLASE.indexOf(o);
-  return { paleta: "opterecenje", nivo: n, alfa: gradjani ? [0.12, 0.3, 0.5][n] : [0.5, 0.5, 0.62][n] };
+  // gradjanima van toplog dana (npr. zimi ili noću) tipican ljetni dan se prikazuje blijedo - nije trenutno stanje
+  return { paleta: "opterecenje", nivo: n, alfa: gradjani ? [0.08, 0.2, 0.34][n] : [0.5, 0.5, 0.62][n] };
 }
 
 function pripremiToplotniRaster() {
@@ -433,7 +434,11 @@ function napraviMapu() {
   new LokacijaKontrola({ position: "topright" }).addTo(mapa);
 
   legendaKontrola = L.control({ position: "topleft" });
-  legendaKontrola.onAdd = () => L.DomUtil.create("div", "legenda-mapa");
+  legendaKontrola.onAdd = () => {
+    const d = L.DomUtil.create("div", "legenda-mapa");
+    L.DomEvent.disableClickPropagation(d);   // klik na legendu (i dugme u njoj) ne smije otvoriti zonu ispod
+    return d;
+  };
   legendaKontrola.addTo(mapa);
 
   const porukaEl = L.DomUtil.create("div", "mapa-poruka", mapa.getContainer());
@@ -489,7 +494,7 @@ function stilZone(f) {
     const o = sc ? sc.opterecenje : opterecenjeZone(f.id);
     boja = o && BOJE_OPTERECENJA[o];
   }
-  const prozirnost = stanje.sekcija === "gradjani" ? 0.42 : 0.6;
+  const prozirnost = stanje.sekcija === "gradjani" ? (prikaziRizikDanas() ? 0.42 : 0.26) : 0.6;
   return boja
     ? { stroke: false, fillColor: boja, fillOpacity: prozirnost }
     : { stroke: false, fillOpacity: 0 };
@@ -1188,10 +1193,27 @@ function legenda(naslov, boje) {
 function osvjeziLegendu() {
   const el = legendaKontrola.getContainer();
   const rizik = prikaziRizikDanas();
-  let html = rizik ? legenda("Toplotni rizik", BOJE_RIZIKA) : legenda("Toplotno opterećenje", BOJE_OPTERECENJA);
+  const ljetoGradjanima = stanje.sekcija === "gradjani" && !rizik;
+  let html = rizik ? legenda(stanje.simulacija ? `Toplotni rizik, simulirani dan ${stanje.simTemp}\u00a0°C` : "Toplotni rizik danas", BOJE_RIZIKA)
+    : legenda(ljetoGradjanima ? "Tipičan ljetni dan" : "Toplotno opterećenje", BOJE_OPTERECENJA);
   if (stanje.sekcija === "gradjani" && (stanje.ruta.od || stanje.ruta.do))
     html += `<span><i class="linija"></i>najhladnija</span><span><i class="linija kratka"></i>najkraća</span>`;
+  if (ljetoGradjanima) {
+    const t = aktuelniMaksimum();
+    html += `<div class="legenda-napomena">Nije trenutno stanje: ovako se grad zagrijava ljeti${t !== null ? ` · danas najviše ${Math.round(t)}\u00a0°C, bez toplotnog rizika` : ""}.
+      <button type="button" id="legenda-vreo-dan">Prikaži vreo dan</button></div>`;
+  }
   el.innerHTML = html;
+  const dugme = el.querySelector("#legenda-vreo-dan");
+  if (dugme) {
+    dugme.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const sim = document.getElementById("sim-ukljuci");
+      document.getElementById("napredno").open = true;
+      sim.checked = true;
+      sim.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
   if (stanje.sekcija === "gradjani") {
     const info = document.getElementById("rizik-info");
     const t = aktuelniMaksimum();
