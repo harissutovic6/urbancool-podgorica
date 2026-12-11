@@ -1,0 +1,65 @@
+{
+ "opis": "Naselja Podgorice za orijentaciju i izbor polazišta/odredišta. Koordinate iz Wikipedije (članci o naseljima); za Tološi i Zabjelo uzeta je lokacija stadiona u tom naselju, za Masline bamwor.com.",
+ "naselja": [
+  {
+   "naziv": "Centar",
+   "lat": 42.44139,
+   "lng": 19.26278
+  },
+  {
+   "naziv": "Drač",
+   "lat": 42.43556,
+   "lng": 19.26778
+  },
+  {
+   "naziv": "Pobrežje",
+   "lat": 42.43111,
+   "lng": 19.25944
+  },
+  {
+   "naziv": "Momišići",
+   "lat": 42.44778,
+   "lng": 19.25417
+  },
+  {
+   "naziv": "Zagorič",
+   "lat": 42.4613,
+   "lng": 19.27646
+  },
+  {
+   "naziv": "Masline",
+   "lat": 42.4442,
+   "lng": 19.2944
+  },
+  {
+   "naziv": "Konik",
+   "lat": 42.438,
+   "lng": 19.282
+  },
+  {
+   "naziv": "Stari Aerodrom",
+   "lat": 42.42889,
+   "lng": 19.27583
+  },
+  {
+   "naziv": "Zabjelo",
+   "lat": 42.431782,
+   "lng": 19.244467
+  },
+  {
+   "naziv": "Tološi",
+   "lat": 42.451057,
+   "lng": 19.225269
+  },
+  {
+   "naziv": "Gornja Gorica",
+   "lat": 42.43694,
+   "lng": 19.22083
+  },
+  {
+   "naziv": "Donja Gorica",
+   "lat": 42.42278,
+   "lng": 19.21639
+  }
+ ]
+}

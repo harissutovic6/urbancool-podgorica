@@ -1,0 +1,79 @@
+# UrbanCool Podgorica - automatsko azuriranje podataka i objavljivanje aplikacije
+# Svakog ponedjeljka: trazi nove Landsat snimke, ponovo klasifikuje zone i objavljuje aplikaciju.
+# Prvog u mjesecu: dodatno osvjezava OpenStreetMap podatke (zgrade i zelene povrsine).
+
+name: Azuriranje podataka
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"    # svakog ponedjeljka u 05:17 UTC
+    - cron: "17 4 1 * *"    # prvog dana u mjesecu (i OSM)
+  workflow_dispatch:         # rucno pokretanje iz kartice Actions
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  azuriraj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalacija biblioteka
+        run: pip install -r requirements.txt
+
+      - name: OpenStreetMap podaci (jednom mjesecno)
+        if: github.event.schedule == '17 4 1 * *'
+        working-directory: obrada
+        run: |
+          python preuzmi_osm.py
+          python preuzmi_ulice.py
+          python nazivi.py
+          python preuzmi_osvjezenje.py
+
+      - name: Novi satelitski snimci
+        if: github.event_name != 'push'
+        working-directory: obrada
+        run: python preuzmi_landsat.py
+
+      - name: Klasifikacija zona
+        working-directory: obrada
+        run: |
+          python glavni.py
+          python provjera.py || echo "Provjera nije uspjela (arhiva nedostupna) - nastavljam"
+
+      - name: Automatski testovi (ako padnu, nista se ne objavljuje)
+        run: |
+          python -m unittest discover testovi -v
+          node testovi/test_web.js
+
+      - name: Cuvanje novih podataka u repozitorijumu
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "urbancool-bot"
+          git config user.email "urbancool-bot@users.noreply.github.com"
+          git add podaci web/podaci
+          git diff --staged --quiet || git commit -m "Automatsko azuriranje podataka $(date +%F)"
+          git push
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  objavi:
+    needs: azuriraj
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.objava.outputs.page_url }}
+    steps:
+      - id: objava
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="sr-ME">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UrbanCool Podgorica</title>
+  <meta name="claude:search" content="Interaktivna mapa toplotnih zona Podgorice napravljena iz satelitskih snimaka Landsat i podataka OpenStreetMap-a. Građani biraju najhladniju pješačku rutu, vide toplotni rizik i najbliže parkove; urbanisti analiziraju zone, prioritete, naselja i scenarije ozelenjavanja. Izgleda kao aplikacija za mape sa bočnim panelom.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="stil.css">
+</head>
+<body>
+  <!-- ===================== POČETNI IZBOR ===================== -->
+  <section id="pocetna" class="pocetna">
+    <div class="pocetna-slika" role="img" aria-label="Ilustracija Podgorice: vreli asfalt i parkinzi lijevo, hladovina parka uz Moraču i Most Milenijum desno, sa najhladnijom pješačkom rutom"></div>
+    <div class="pocetna-panel">
+      <div class="logo">Urban<span>Cool</span> Podgorica</div>
+      <h1>Gdje je Podgorica najtoplija, i kako to zaobići</h1>
+      <p class="pocetna-uvod">6.738 zona od 210 × 210 m iz 127 satelitskih snimaka Landsat (2021–2026) i podataka OpenStreetMap-a, klasifikovanih pravilima ekspertnog sistema i provjerenih izmjerenom temperaturom vazduha.</p>
+      <div class="izbor">
+        <a class="izbor-kartica gradjani" href="#gradjani">
+          <span class="izbor-naslov">Za građane</span>
+          <span>Najhladnija pješačka ruta, toplotni rizik za danas i najbliži parkovi.</span>
+          <span class="izbor-akcija">Planiraj rutu →</span>
+        </a>
+        <a class="izbor-kartica urbanisti" href="#urbanisti">
+          <span class="izbor-naslov">Za urbaniste</span>
+          <span>Toplotno opterećenje zona, prioriteti za ozelenjavanje, naselja i scenariji.</span>
+          <span class="izbor-akcija">Otvori analizu →</span>
+        </a>
+      </div>
+      <div class="pocetna-legenda" aria-hidden="true">
+        <span><i style="background:#2a9db5"></i>nisko</span><span><i style="background:#f2c53d"></i>srednje</span><span><i style="background:#d7372f"></i>visoko opterećenje</span>
+      </div>
+    </div>
+  </section>
+
+  <main id="aplikacija" class="aplikacija" hidden>
+    <aside class="panel">
+      <header class="panel-zaglavlje">
+        <a class="logo" href="#">Urban<span>Cool</span> Podgorica</a>
+        <nav class="sekcije" aria-label="Izbor dijela aplikacije">
+          <a href="#gradjani" data-sekcija="gradjani">Građani</a>
+          <a href="#urbanisti" data-sekcija="urbanisti">Urbanisti</a>
+        </nav>
+      </header>
+
+      <!-- ===================== GRAĐANI ===================== -->
+      <div id="panel-gradjani" class="sekcija-sadrzaj" hidden>
+        <section class="danas">
+          <div class="danas-red">
+            <h2>Danas u Podgorici</h2>
+            <div id="vrijeme-sada" class="vrijeme-sada">Učitavam vremenske podatke…</div>
+          </div>
+          <div id="prognoza" class="prognoza" aria-label="Prognoza za 7 dana"></div>
+          <div id="najbolje-vrijeme" class="najbolje-vrijeme"></div>
+          <p id="rizik-info" class="napomena"></p>
+          <details class="napredno">
+            <summary>Kako se procjenjuje rizik</summary>
+            <p class="napomena">Rizik spaja dvije stvari: koliko se dio grada zagrijava (toplotno opterećenje zone, izračunato iz satelitskog snimka temperature površine i vegetacije) i koliko će toplo biti tog dana (prognozirani maksimum temperature vazduha). Na primjer, pravilo R1 iz baze znanja: AKO je maksimum ≥ 35 °C I opterećenje zone visoko ONDA je rizik vrlo visok.</p>
+          </details>
+          <details id="napredno" class="napredno">
+            <summary>Simuliraj vreo dan</summary>
+            <label class="prekidac-red">
+              <input type="checkbox" id="sim-ukljuci" class="prekidac">
+              <span>Maksimum dana: <strong><span id="sim-vrijednost">38</span> °C</strong></span>
+            </label>
+            <input type="range" id="sim-temp" min="20" max="45" value="38" disabled aria-label="Simulirana maksimalna temperatura">
+          </details>
+        </section>
+
+        <section class="blok-panela ruta-blok">
+          <h2>Najhladnija pješačka ruta</h2>
+          <div class="ruta-polja">
+            <div class="ruta-linija" aria-hidden="true"><i class="tacka a">A</i><span></span><i class="tacka b">B</i></div>
+            <label class="polje-rute"><span class="vidljivo-skriveno">Polazište</span>
+              <select id="ruta-od"></select>
+            </label>
+            <label class="polje-rute"><span class="vidljivo-skriveno">Odredište</span>
+              <select id="ruta-do"></select>
+            </label>
+            <button id="ruta-zamijeni" class="zamijeni" type="button" aria-label="Zamijeni polazište i odredište" title="Zamijeni">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4v14M7 4 3 8M7 4l4 4M17 20V6m0 14-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <p id="ruta-uputstvo" class="napomena">Izaberite naselje, svoju lokaciju ili tačku na mapi. Lokacija ostaje samo u vašem pregledniku.</p>
+          <div id="ruta-rezultat"></div>
+
+          <div id="hladna-blok" class="hladna-blok" hidden>
+            <h3>Hladna mjesta u blizini</h3>
+            <div id="hladna-mjesta"></div>
+          </div>
+
+          <details class="objasnjenje">
+            <summary>Kako se ruta računa</summary>
+            Ruta ide ulicama i pješačkim stazama iz OpenStreetMap-a. Svaka dionica dobija toplotno opterećenje i temperaturu površine zone od 210 × 210 m kroz koju prolazi. Najkraća ruta traži najmanju dužinu, a najhladnija najmanju „cijenu“: dužinu pomnoženu težinom opterećenja (nisko 1, srednje 1,6, visoko 2,6, plus dodatak za svaki stepen iznad 45 °C; težine su u bazi znanja). Algoritam je Dijkstra.
+          </details>
+        </section>
+      </div>
+
+      <!-- ===================== URBANISTI ===================== -->
+      <div id="panel-urbanisti" class="sekcija-sadrzaj" hidden>
+        <section class="blok-panela">
+          <div class="naslov-red">
+            <h2>Toplotno opterećenje zona</h2>
+            <label class="datum-izbor"><span class="vidljivo-skriveno">Satelitski snimak od</span>
+              <select id="datum"></select>
+            </label>
+          </div>
+          <div id="kpi" class="kpi"></div>
+        </section>
+
+        <nav class="podkartice" role="tablist" aria-label="Analize za urbaniste">
+          <button type="button" role="tab" data-pod="pregled" class="aktivno" aria-selected="true">Pregled</button>
+          <button type="button" role="tab" data-pod="prioriteti" aria-selected="false">Prioriteti</button>
+          <button type="button" role="tab" data-pod="naselja" aria-selected="false">Naselja</button>
+          <button type="button" role="tab" data-pod="scenario" aria-selected="false">Scenario</button>
+        </nav>
+
+        <div class="podsadrzaj" data-podsadrzaj="pregled">
+          <p class="napomena">Kliknite na zonu na mapi za pokazatelje, primijenjena pravila i preporuku.</p>
+          <section class="blok-panela">
+            <h3>Udio zona po nivou opterećenja</h3>
+            <canvas id="graf-udio" height="150"></canvas>
+          </section>
+          <section class="blok-panela">
+            <h3>Ljeta kroz godine</h3>
+            <canvas id="graf-serija" height="170"></canvas>
+            <p id="serija-napomena" class="napomena"></p>
+            <div id="provjera-blok" hidden>
+              <h3>Provjera: satelit i temperatura vazduha</h3>
+              <canvas id="graf-provjera" height="190"></canvas>
+              <p id="provjera-tekst" class="napomena"></p>
+            </div>
+            <div id="visak-blok" hidden>
+              <h3>Koliko grad dodaje toplote</h3>
+              <canvas id="graf-visak" height="150"></canvas>
+              <p id="visak-tekst" class="napomena"></p>
+            </div>
+          </section>
+        </div>
+
+        <div class="podsadrzaj" data-podsadrzaj="prioriteti" hidden>
+          <p class="napomena">Izgrađene zone sa visokim toplotnim opterećenjem za koje baza znanja preporučuje sadnju drveća ili zelene krovove, od najtoplije. Klik prikazuje zonu na mapi.</p>
+          <ol id="lista-prioriteta" class="lista-prioriteta"></ol>
+        </div>
+
+        <div class="podsadrzaj" data-podsadrzaj="naselja" hidden>
+          <div class="tabela-omot"><table id="tabela-naselja" class="tabela-naselja"></table></div>
+          <p class="napomena">Izgrađene zone su pridružene najbližem naselju (do 1,5 km), jer zvanične granice naselja nisu korišćene. Klik na red prikazuje naselje na mapi.</p>
+        </div>
+
+        <div class="podsadrzaj" data-podsadrzaj="scenario" hidden>
+          <section class="blok-panela">
+            <h3>Šta ako ozelenimo?</h3>
+            <p class="napomena">Kliknite na mapu da izaberete područje. Sistem zonama u krugu povećava zelenilo i ponovo primjenjuje pravila iz baze znanja.</p>
+            <div class="sc-kontrole">
+              <label class="polje">Poluprečnik
+                <select id="sc-radijus">
+                  <option value="300">300 m</option>
+                  <option value="500" selected>500 m</option>
+                  <option value="1000">1 km</option>
+                </select>
+              </label>
+              <label class="polje">Više zelenila (NDVI) <b id="sc-ndvi-vrijednost">+0,20</b>
+                <input type="range" id="sc-ndvi" min="0.05" max="0.4" step="0.05" value="0.2">
+              </label>
+            </div>
+            <p id="sc-ndvi-opis" class="napomena"></p>
+            <label class="prekidac-red"><input type="checkbox" id="sc-hladjenje" class="prekidac" checked> <span>Uračunaj procijenjeno hlađenje površine</span></label>
+            <p id="sc-nagib" class="napomena"></p>
+            <div id="sc-rezultat"></div>
+            <button id="sc-ponisti" type="button" class="sporedno-dugme siroko" hidden>Poništi scenario</button>
+          </section>
+        </div>
+      </div>
+
+      <details class="izvori">
+        <summary>O podacima i metodologiji</summary>
+        <div id="metodologija" class="metodologija"></div>
+      </details>
+    </aside>
+
+    <div id="mapa" aria-label="Mapa Podgorice"></div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="zakljucivanje.js"></script>
+  <script src="ruta.js"></script>
+  <script src="nazivi.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

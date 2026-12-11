@@ -1,0 +1,602 @@
+{
+ "opis": "Baza znanja sistema UrbanCool Podgorica. Pravila su oblika AKO <uslovi> ONDA <zakljucak>. Isti fajl koriste i Python (klasifikacija zona) i web aplikacija (objasnjenje i dnevni rizik). Ako vise pravila zakljucuje istu cinjenicu, vazi prvo pravilo po redoslijedu.",
+ "klasifikacija": [
+  {
+   "id": "P1",
+   "opis": "AKO je temperatura površine ≥ 44,1 °C ONDA je temperatura visoka",
+   "ako": [
+    [
+     "temperatura",
+     ">=",
+     44.1
+    ]
+   ],
+   "onda": [
+    "temp",
+    "visoka"
+   ]
+  },
+  {
+   "id": "P2",
+   "opis": "AKO je temperatura površine između 40,8 i 44,1 °C ONDA je temperatura srednja",
+   "ako": [
+    [
+     "temperatura",
+     ">=",
+     40.8
+    ],
+    [
+     "temperatura",
+     "<",
+     44.1
+    ]
+   ],
+   "onda": [
+    "temp",
+    "srednja"
+   ]
+  },
+  {
+   "id": "P3",
+   "opis": "AKO je temperatura površine < 40,8 °C ONDA je temperatura niska",
+   "ako": [
+    [
+     "temperatura",
+     "<",
+     40.8
+    ]
+   ],
+   "onda": [
+    "temp",
+    "niska"
+   ]
+  },
+  {
+   "id": "P4",
+   "opis": "AKO je NDVI < 0,2 ONDA je vegetacija slaba",
+   "ako": [
+    [
+     "ndvi",
+     "<",
+     0.2
+    ]
+   ],
+   "onda": [
+    "vegetacija",
+    "slaba"
+   ]
+  },
+  {
+   "id": "P5",
+   "opis": "AKO je NDVI između 0,2 i 0,5 ONDA je vegetacija umjerena",
+   "ako": [
+    [
+     "ndvi",
+     ">=",
+     0.2
+    ],
+    [
+     "ndvi",
+     "<",
+     0.5
+    ]
+   ],
+   "onda": [
+    "vegetacija",
+    "umjerena"
+   ]
+  },
+  {
+   "id": "P6",
+   "opis": "AKO je NDVI ≥ 0,5 ONDA je vegetacija bogata",
+   "ako": [
+    [
+     "ndvi",
+     ">=",
+     0.5
+    ]
+   ],
+   "onda": [
+    "vegetacija",
+    "bogata"
+   ]
+  },
+  {
+   "id": "P7",
+   "opis": "AKO u zoni ima 23 ili više zgrada ONDA je izgrađenost visoka",
+   "ako": [
+    [
+     "zgrade",
+     ">=",
+     23
+    ]
+   ],
+   "onda": [
+    "izgradjenost",
+    "visoka"
+   ]
+  },
+  {
+   "id": "P8",
+   "opis": "AKO u zoni ima od 3 do 22 zgrada ONDA je izgrađenost srednja",
+   "ako": [
+    [
+     "zgrade",
+     ">=",
+     3
+    ],
+    [
+     "zgrade",
+     "<",
+     23
+    ]
+   ],
+   "onda": [
+    "izgradjenost",
+    "srednja"
+   ]
+  },
+  {
+   "id": "P9",
+   "opis": "AKO u zoni ima manje od 3 zgrada ONDA je izgrađenost niska",
+   "ako": [
+    [
+     "zgrade",
+     "<",
+     3
+    ]
+   ],
+   "onda": [
+    "izgradjenost",
+    "niska"
+   ]
+  },
+  {
+   "id": "P10",
+   "opis": "AKO je temperatura visoka I vegetacija nije bogata ONDA je toplotno opterećenje visoko",
+   "ako": [
+    [
+     "temp",
+     "==",
+     "visoka"
+    ],
+    [
+     "vegetacija",
+     "!=",
+     "bogata"
+    ]
+   ],
+   "onda": [
+    "opterecenje",
+    "visoko"
+   ]
+  },
+  {
+   "id": "P11",
+   "opis": "AKO je temperatura visoka I izgrađenost visoka ONDA je toplotno opterećenje visoko",
+   "ako": [
+    [
+     "temp",
+     "==",
+     "visoka"
+    ],
+    [
+     "izgradjenost",
+     "==",
+     "visoka"
+    ]
+   ],
+   "onda": [
+    "opterecenje",
+    "visoko"
+   ]
+  },
+  {
+   "id": "P12",
+   "opis": "AKO je temperatura visoka I vegetacija bogata ONDA je toplotno opterećenje srednje",
+   "ako": [
+    [
+     "temp",
+     "==",
+     "visoka"
+    ],
+    [
+     "vegetacija",
+     "==",
+     "bogata"
+    ]
+   ],
+   "onda": [
+    "opterecenje",
+    "srednje"
+   ]
+  },
+  {
+   "id": "P13",
+   "opis": "AKO je temperatura srednja I vegetacija bogata I izgrađenost nije visoka ONDA je toplotno opterećenje nisko",
+   "ako": [
+    [
+     "temp",
+     "==",
+     "srednja"
+    ],
+    [
+     "vegetacija",
+     "==",
+     "bogata"
+    ],
+    [
+     "izgradjenost",
+     "!=",
+     "visoka"
+    ]
+   ],
+   "onda": [
+    "opterecenje",
+    "nisko"
+   ]
+  },
+  {
+   "id": "P14",
+   "opis": "AKO je temperatura srednja ONDA je toplotno opterećenje srednje",
+   "ako": [
+    [
+     "temp",
+     "==",
+     "srednja"
+    ]
+   ],
+   "onda": [
+    "opterecenje",
+    "srednje"
+   ]
+  },
+  {
+   "id": "P15",
+   "opis": "AKO je temperatura niska ONDA je toplotno opterećenje nisko",
+   "ako": [
+    [
+     "temp",
+     "==",
+     "niska"
+    ]
+   ],
+   "onda": [
+    "opterecenje",
+    "nisko"
+   ]
+  },
+  {
+   "id": "P17",
+   "opis": "AKO je opterećenje visoko I izgrađenost visoka ONDA se preporučuju zeleni krovovi, svijetle površine i hladovina",
+   "ako": [
+    [
+     "opterecenje",
+     "==",
+     "visoko"
+    ],
+    [
+     "izgradjenost",
+     "==",
+     "visoka"
+    ]
+   ],
+   "onda": [
+    "preporuka",
+    "Zeleni krovovi, svijetle površine i hladovina"
+   ]
+  },
+  {
+   "id": "P16",
+   "opis": "AKO je opterećenje visoko I vegetacija nije bogata ONDA je zona prioritet za sadnju drveća i nove zelene površine",
+   "ako": [
+    [
+     "opterecenje",
+     "==",
+     "visoko"
+    ],
+    [
+     "vegetacija",
+     "!=",
+     "bogata"
+    ]
+   ],
+   "onda": [
+    "preporuka",
+    "Prioritet za sadnju drveća i nove zelene površine"
+   ]
+  },
+  {
+   "id": "P18",
+   "opis": "AKO je opterećenje nisko I vegetacija bogata ONDA zonu treba očuvati kao prirodno rashladno područje",
+   "ako": [
+    [
+     "opterecenje",
+     "==",
+     "nisko"
+    ],
+    [
+     "vegetacija",
+     "==",
+     "bogata"
+    ]
+   ],
+   "onda": [
+    "preporuka",
+    "Očuvati kao prirodno rashladno područje"
+   ]
+  }
+ ],
+ "dnevni_rizik": [
+  {
+   "id": "R1",
+   "opis": "AKO je prognozirani maksimum ≥ 35 °C I opterećenje zone visoko ONDA je toplotni rizik vrlo visok",
+   "ako": [
+    [
+     "tmax",
+     ">=",
+     35
+    ],
+    [
+     "opterecenje",
+     "==",
+     "visoko"
+    ]
+   ],
+   "onda": [
+    "rizik",
+    "vrlo visok"
+   ]
+  },
+  {
+   "id": "R2",
+   "opis": "AKO je prognozirani maksimum ≥ 35 °C I opterećenje zone srednje ONDA je toplotni rizik visok",
+   "ako": [
+    [
+     "tmax",
+     ">=",
+     35
+    ],
+    [
+     "opterecenje",
+     "==",
+     "srednje"
+    ]
+   ],
+   "onda": [
+    "rizik",
+    "visok"
+   ]
+  },
+  {
+   "id": "R3",
+   "opis": "AKO je prognozirani maksimum između 30 i 35 °C I opterećenje zone visoko ONDA je toplotni rizik visok",
+   "ako": [
+    [
+     "tmax",
+     ">=",
+     30
+    ],
+    [
+     "tmax",
+     "<",
+     35
+    ],
+    [
+     "opterecenje",
+     "==",
+     "visoko"
+    ]
+   ],
+   "onda": [
+    "rizik",
+    "visok"
+   ]
+  },
+  {
+   "id": "R4",
+   "opis": "AKO je prognozirani maksimum ≥ 30 °C ONDA je toplotni rizik umjeren",
+   "ako": [
+    [
+     "tmax",
+     ">=",
+     30
+    ]
+   ],
+   "onda": [
+    "rizik",
+    "umjeren"
+   ]
+  },
+  {
+   "id": "R5",
+   "opis": "AKO je prognozirani maksimum < 30 °C ONDA je toplotni rizik nizak",
+   "ako": [
+    [
+     "tmax",
+     "<",
+     30
+    ]
+   ],
+   "onda": [
+    "rizik",
+    "nizak"
+   ]
+  },
+  {
+   "id": "R6",
+   "opis": "AKO je rizik vrlo visok ONDA izbjegavati boravak napolju od 11 do 17 h i potražiti najbliži hlad ili park",
+   "ako": [
+    [
+     "rizik",
+     "==",
+     "vrlo visok"
+    ]
+   ],
+   "onda": [
+    "savjet",
+    "Izbjegavati boravak napolju od 11 do 17 h; potražiti najbliži hlad ili park."
+   ]
+  },
+  {
+   "id": "R7",
+   "opis": "AKO je rizik visok ONDA ograničiti fizičku aktivnost napolju u podne i piti dovoljno vode",
+   "ako": [
+    [
+     "rizik",
+     "==",
+     "visok"
+    ]
+   ],
+   "onda": [
+    "savjet",
+    "Ograničiti fizičku aktivnost napolju u podne i piti dovoljno vode."
+   ]
+  },
+  {
+   "id": "R8",
+   "opis": "AKO je rizik umjeren ONDA birati hladovinu i jutarnje ili večernje termine",
+   "ako": [
+    [
+     "rizik",
+     "==",
+     "umjeren"
+    ]
+   ],
+   "onda": [
+    "savjet",
+    "Birati hladovinu i jutarnje ili večernje termine za aktivnosti."
+   ]
+  },
+  {
+   "id": "R9",
+   "opis": "AKO je rizik nizak ONDA nema posebnih mjera",
+   "ako": [
+    [
+     "rizik",
+     "==",
+     "nizak"
+    ]
+   ],
+   "onda": [
+    "savjet",
+    "Nema posebnih mjera zbog vrućine."
+   ]
+  }
+ ],
+ "ruta": {
+  "opis": "Najhladnija ruta: dionica kroz zonu košta dužina × težina opterećenja zone × (1 + dodatak za svaki stepen temperature površine iznad praga). Veće težine = ruta više izbjegava vruće zone.",
+  "tezine": {
+   "nisko": 1.0,
+   "srednje": 1.6,
+   "visoko": 2.6
+  },
+  "prag_temperature": 45,
+  "dodatak_po_stepenu": 0.1
+ },
+ "setnja": {
+  "opis": "Najbolje vrijeme za šetnju: sati između 'od' i 'do' u kojima je prognozirana temperatura vazduha ispod praga ugodnosti.",
+  "prag_ugodno": 28,
+  "od": 6,
+  "do": 22
+ },
+ "scenario": {
+  "opis": "Scenario ozelenjavanja: zonama u izabranom krugu NDVI se povećava za zadatu vrijednost (najviše do 0,85). Procijenjeno hlađenje površine računa se iz linearnog odnosa NDVI i temperature površine izgrađenih zona na istom snimku.",
+  "maks_ndvi": 0.85
+ },
+ "pragovi": {
+  "temp_visoka": 44.1,
+  "temp_niska": 40.8,
+  "temp_prosjek": 42.5,
+  "temp_sd": 3.31,
+  "ndvi_slaba": 0.2,
+  "ndvi_bogata": 0.5,
+  "zgrade_visoka": 23,
+  "zgrade_niska": 3,
+  "broj_snimaka": 127,
+  "osnova": "tipičan ljetni dan (medijan 93 snimaka jun–avgust)",
+  "obrazlozenje": {
+   "temperatura": "Metoda srednja vrijednost ± 0,5 standardne devijacije, uobičajena u studijama urbanih toplotnih ostrva. Računato na izgrađenim zonama, osnova: tipičan ljetni dan (medijan 93 snimaka jun–avgust); prosjek 42,5 °C, standardna devijacija 3,31 °C.",
+   "ndvi": "Granice 0,2 i 0,5 prema tumačenju NDVI-ja USGS-a i NASA-e: ispod 0,2 gotovo bez vegetacije, 0,2–0,5 rijetka vegetacija, iznad 0,5 gusta vegetacija.",
+   "zgrade": "25. i 75. percentil broja zgrada u izgrađenim zonama Podgorice (3 i 23 zgrada), tj. relativna gustina za ovaj grad."
+  }
+ },
+ "osvjezenje": [
+  {
+   "id": "O1",
+   "opis": "AKO je ruta duga 1 km ili više I prognozirani maksimum ≥ 30 °C ONDA preporučiti stanicu za vodu otprilike na pola puta",
+   "ako": [
+    [
+     "duzina_km",
+     ">=",
+     1
+    ],
+    [
+     "tmax",
+     ">=",
+     30
+    ]
+   ],
+   "onda": [
+    "stanica",
+    "preporucena"
+   ]
+  },
+  {
+   "id": "O2",
+   "opis": "AKO je ruta duga 2,5 km ili više ONDA preporučiti stanicu za vodu otprilike na pola puta",
+   "ako": [
+    [
+     "duzina_km",
+     ">=",
+     2.5
+    ]
+   ],
+   "onda": [
+    "stanica",
+    "preporucena"
+   ]
+  },
+  {
+   "id": "O3",
+   "opis": "AKO je preporučena stanica I prognozirani maksimum ≥ 35 °C ONDA savjet: ponijeti vodu i svratiti usput",
+   "ako": [
+    [
+     "stanica",
+     "==",
+     "preporucena"
+    ],
+    [
+     "tmax",
+     ">=",
+     35
+    ]
+   ],
+   "onda": [
+    "savjet",
+    "Jako je vruće: ponesite vodu od kuće i svratite usput da je dopunite."
+   ]
+  },
+  {
+   "id": "O4",
+   "opis": "AKO je preporučena stanica ONDA savjet: svratiti po vodu na pola puta",
+   "ako": [
+    [
+     "stanica",
+     "==",
+     "preporucena"
+    ]
+   ],
+   "onda": [
+    "savjet",
+    "Šetnja je duga ili je dan vreo: svratite po vodu otprilike na pola puta."
+   ]
+  }
+ ],
+ "osvjezenje_postavke": {
+  "opis": "Stanica za vodu: prodavnica, kiosk, pekara, benzinska pumpa ili česma do 'do_rute_m' metara od rute; 'na pola puta' znači između 'od' i 'do' dijela ukupne dužine.",
+  "do_rute_m": 60,
+  "od": 0.3,
+  "do": 0.7
+ }
+}
