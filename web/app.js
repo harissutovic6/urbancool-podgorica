@@ -133,6 +133,14 @@ function aktuelniMaksimum() {
   return stanje.prognoza ? stanje.prognoza[stanje.danIndeks].tmax : null;
 }
 
+// mapa rizika ima smisla samo kad je toplo: kad je prognozirani maksimum ispod praga pravila R4
+// (rizik je tada "nizak" u cijelom gradu, npr. zimi), gradjanima se prikazuje tipican ljetni dan
+const pragRizika = () => (baza.dnevni_rizik.find((p) => p.id === "R4")?.ako[0][2]) ?? 30;
+function prikaziRizikDanas() {
+  const t = aktuelniMaksimum();
+  return stanje.sekcija === "gradjani" && t !== null && t >= pragRizika();
+}
+
 function opisDana() {
   if (stanje.simulacija) return `simulirani dan (${stanje.simTemp} °C)`;
   const d = stanje.prognoza[stanje.danIndeks];
@@ -186,7 +194,7 @@ function poruka(tekst) {
 }
 
 // ---------------------------------------------------------------- podloge mape
-const MAKS_ZUM = 18;
+const MAKS_ZUM = 18; // vlastite podloge su oko 9 m po pikselu, ali ulice i nazivi se crtaju ostro
 const CENTAR_GRADA = [42.4411, 19.2627]; // Centar (Trg nezavisnosti)
 let GRANICE;                              // podrucje analize; mapa nikad ne izlazi van njega
 
@@ -206,21 +214,19 @@ function pocetniPrikaz() {
 }
 function napraviPodloge() {
   // PODLOGE-START
-  // kad imamo svoje ulice i nazive, uzimamo podloge bez natpisa da se nazivi ne dupliraju
-  const bez = nazivi && nazivi.ulice && nazivi.ulice.length ? "_nolabels" : "";
-  const carto = (stil) => L.tileLayer(`https://{s}.basemaps.cartocdn.com/${stil}${bez}/{z}/{x}/{y}{r}.png`, {
-    maxZoom: 19, subdomains: "abcd",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
-  });
+  // vlastite podloge napravljene iz stvarnih podataka (zgrade i zelenilo iz OpenStreetMap-a, vode iz Landsat 9);
+  // ne zavise od tudjih servera ni API kljuceva. Ulice i nazive crta sloj naziva (nazivi.js).
+  const granice = [[42.35683991644583, 19.145583528689333], [42.51319627012093, 19.364011056613343]]; // podaci/podloga.json
+  const slika = (fajl, opis) => L.imageOverlay("podaci/" + fajl, granice, { pane: "podloga", attribution: opis });
   return {
-    "Svijetla": carto(bez ? "light" : "light_all"),
-    "Gradska": carto("rastertiles/voyager"),
-    "Tamna": carto(bez ? "dark" : "dark_all"),
+    "Svijetla": slika("mapa_svijetla.png", "OpenStreetMap · Landsat 9 (USGS/NASA)"),
+    "Gradska": slika("mapa.png", "OpenStreetMap · Landsat 9 (USGS/NASA)"),
+    "Tamna": slika("mapa_tamna.png", "OpenStreetMap · Landsat 9 (USGS/NASA)"),
     "Satelit": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 19, attribution: "Esri, Maxar, Earthstar Geographics",
     }),
-    "Topografska": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
-      maxZoom: 17, attribution: '&copy; OpenStreetMap, SRTM | &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
+    "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }),
   };
   // PODLOGE-END
@@ -239,7 +245,7 @@ let toplotniRaster = null; // {platno, sirina, visina, uglovi: {id: [[x,y]...]},
 // nivo i prozirnost zone za trenutni prikaz (isto pravilo kao boje kvadrata u stilZone)
 function nivoZone(id) {
   const gradjani = stanje.sekcija === "gradjani";
-  if (gradjani && aktuelniMaksimum() !== null) {
+  if (gradjani && prikaziRizikDanas()) {
     const r = rizikZone(id);
     if (!r) return null;
     const n = NIVOI_RIZIKA.indexOf(r.cinjenice.rizik);
@@ -475,7 +481,7 @@ function napraviMapu() {
 
 function stilZone(f) {
   let boja = null;
-  if (stanje.sekcija === "gradjani" && aktuelniMaksimum() !== null) {
+  if (prikaziRizikDanas()) {
     const r = rizikZone(f.id);
     boja = r && BOJE_RIZIKA[r.cinjenice.rizik];
   } else {
@@ -1181,15 +1187,18 @@ function legenda(naslov, boje) {
 
 function osvjeziLegendu() {
   const el = legendaKontrola.getContainer();
-  const rizik = stanje.sekcija === "gradjani" && aktuelniMaksimum() !== null;
+  const rizik = prikaziRizikDanas();
   let html = rizik ? legenda("Toplotni rizik", BOJE_RIZIKA) : legenda("Toplotno opterećenje", BOJE_OPTERECENJA);
   if (stanje.sekcija === "gradjani" && (stanje.ruta.od || stanje.ruta.do))
     html += `<span><i class="linija"></i>najhladnija</span><span><i class="linija kratka"></i>najkraća</span>`;
   el.innerHTML = html;
   if (stanje.sekcija === "gradjani") {
     const info = document.getElementById("rizik-info");
-    info.textContent = rizik ? `Mapa prikazuje toplotni rizik za ${opisDana()}.` : "";
-    info.hidden = !rizik;
+    const t = aktuelniMaksimum();
+    info.textContent = rizik ? `Mapa prikazuje toplotni rizik za ${opisDana()}.`
+      : t !== null ? `Za ${opisDana()} nema toplotnog rizika (ispod ${pragRizika()} °C), pa mapa prikazuje tipičan ljetni dan: gdje se grad najviše zagrijava. Za mapu rizika uključite „Simuliraj vreo dan“.`
+      : "";
+    info.hidden = !info.textContent;
   }
 }
 
