@@ -24,16 +24,21 @@ button,select,input{font:inherit}
 :focus-visible{outline:3px solid var(--akcent);outline-offset:2px}
 
 /* ---------- pocetna ---------- */
-.pocetna{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,520px);background:var(--bg)}
-.pocetna-slika{background:url("podaci/naslovna.jpg") 60% 58%/cover no-repeat #f6c27a;min-height:280px}
-.pocetna-panel{display:flex;flex-direction:column;justify-content:center;gap:18px;padding:clamp(28px,5vw,56px) max(5vw,20px)}
-.pocetna h1{font-size:clamp(32px,3.6vw,46px);line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
-.pocetna-uvod{font-size:1.02rem;color:var(--blijedo);margin:0;max-width:46ch}
-.izbor{display:grid;gap:12px}
-.izbor-kartica{display:grid;gap:4px;padding:18px 20px;border-radius:12px;text-decoration:none;color:#fff;transition:transform .15s}
-.izbor-kartica:hover{transform:translateX(3px)}
-.izbor-kartica.gradjani{background:var(--akcent)}
-.izbor-kartica.urbanisti{background:#13242e;border:1px solid var(--linija)}
+/* slika preko cijelog ekrana, tekst i dugmad preko nje */
+.pocetna{position:relative;min-height:100%;min-height:100svh;display:flex;align-items:center;overflow:hidden;background:#13242e;isolation:isolate}
+.pocetna-slika{position:absolute;inset:0;z-index:-2;background:url("podaci/naslovna.jpg") 62% 55%/cover no-repeat #f6c27a}
+.pocetna::before{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,rgba(10,22,30,.86) 0%,rgba(10,22,30,.62) 38%,rgba(10,22,30,.08) 68%,rgba(10,22,30,0) 100%)}
+.pocetna-panel{display:flex;flex-direction:column;justify-content:center;gap:20px;width:min(620px,100%);padding:clamp(28px,5vw,64px) clamp(20px,5vw,64px);color:#fff}
+.pocetna .logo{color:#fff}
+.pocetna .logo span{color:#7fd39b}
+.pocetna h1{font-size:clamp(34px,4vw,54px);line-height:1.04;letter-spacing:-.02em;text-wrap:balance;margin:0;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.pocetna-uvod{font-size:1.02rem;color:rgba(255,255,255,.86);margin:0;max-width:46ch}
+.izbor{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.izbor-kartica{display:grid;align-content:start;gap:6px;padding:18px 20px;border-radius:14px;text-decoration:none;color:#fff;transition:transform .15s,box-shadow .15s;box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.izbor-kartica:hover{transform:translateY(-3px);box-shadow:0 14px 36px rgba(0,0,0,.36)}
+.izbor-kartica.gradjani{background:rgba(214,18,126,.94)}
+.izbor-kartica.urbanisti{background:rgba(19,36,46,.72);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .izbor-naslov{font-size:1.35rem;font-weight:800}
 .izbor-akcija{font-weight:800;margin-top:6px}
 .pocetna-legenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.84rem;color:var(--blijedo)}
@@ -195,8 +200,11 @@ select option,select optgroup{background:var(--povrsina);color:var(--tekst)}
 /* ---------- uski ekrani ---------- */
 @media(max-width:860px){
 html,body{height:auto}
-.pocetna{grid-template-columns:minmax(0,1fr);min-height:100svh}
-.pocetna-slika{min-height:34svh}
+.pocetna{align-items:flex-end}
+.pocetna-slika{background-position:62% 30%}
+.pocetna::before{background:linear-gradient(180deg,rgba(10,22,30,.05) 0%,rgba(10,22,30,.5) 20%,rgba(10,22,30,.82) 45%,rgba(10,22,30,.93) 100%)}
+.pocetna-panel{padding:28px 20px 26px;gap:16px}
+.izbor{grid-template-columns:1fr}
 .aplikacija{display:flex;flex-direction:column;height:auto}
 .panel{display:contents}
 .panel-zaglavlje{order:0;padding:10px 16px}
