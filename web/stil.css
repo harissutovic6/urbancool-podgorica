@@ -291,7 +291,7 @@ html,body{height:auto}
 .godine-rezim{display:flex;gap:4px;margin-top:10px;padding:3px;background:var(--polje);border-radius:10px}
 .godine-rezim button{flex:1;border:0;background:none;padding:6px 4px;border-radius:8px;font:inherit;font-size:.78rem;font-weight:700;color:var(--blijedo);cursor:pointer}
 .godine-rezim button.aktivno{background:var(--povrsina);color:var(--tekst);box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.lista-promjena .vrijednost.gradnja{color:#54278f}
-.analiza-gradnje{display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(117,107,177,.12);color:var(--tekst);line-height:1.45}
+.lista-promjena .vrijednost.gradnja{color:#7f3b08}
+.analiza-gradnje{display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(224,130,20,.12);color:var(--tekst);line-height:1.45}
 .ljeta-skrol{overflow-x:auto}
-.izgr-red td{color:#54278f;font-size:.7rem}
+.izgr-red td{color:#1f7a3e;font-size:.7rem}

@@ -121,19 +121,23 @@ def agregiraj(snimci, zone):
     if len(godine) >= 4:
         a, b = slice(0, 2), slice(len(godine) - 2, len(godine))       # prva i zadnja dva ljeta
         dT = (np.nanmean(Z[b], axis=0) - np.nanmean(Z[a], axis=0)) * S  # °C
-        dB = (np.nanmean(B[b], axis=0) - np.nanmean(B[a], axis=0)) * 100  # procentni poeni
-        grad = (zgrade > 0) & ~np.isnan(dT) & ~np.isnan(dB)
-        nova = grad & (dB >= 20)
-        bez = grad & (np.abs(dB) < 5)
-        nagib = float(np.polyfit(dB[grad], dT[grad], 1)[0]) * 10
+        dV = np.nanmean(V[b], axis=0) - np.nanmean(V[a], axis=0)
+        # Gradnja (i krcenje) se na satelitu vidi kao GUBITAK ZELENILA: zelena povrsina postaje beton, asfalt ili krov.
+        # Binarni indeks izgradjenosti (NDBI - NDVI > 0) u ljetnoj Podgorici skoro nikad nije pozitivan (suva zemlja i
+        # krovovi imaju slican odziv), pa se kao pokazatelj promjene koristi pad NDVI-ja izmedju prvih i zadnjih ljeta.
+        grad = (zgrade > 0) & ~np.isnan(dT) & ~np.isnan(dV)
+        gubitak = grad & (dV <= -0.05)
+        stabilno = grad & (np.abs(dV) < 0.02)
+        nagib = float(np.polyfit(dV[grad], dT[grad], 1)[0]) * -0.1
         analiza = {
             "od": f"{godine[0]}–{godine[1]}", "do": f"{godine[-2]}–{godine[-1]}",
-            "r": round(float(np.corrcoef(dB[grad], dT[grad])[0, 1]), 2),
-            "nagib_10pp": round(nagib, 2),                      # °C za +10 procentnih poena izgradjenosti
-            "nova_gradnja_zona": int(nova.sum()),
-            "nova_gradnja_dT": round(float(np.mean(dT[nova])), 2) if nova.any() else None,
-            "bez_promjene_zona": int(bez.sum()),
-            "bez_promjene_dT": round(float(np.mean(dT[bez])), 2) if bez.any() else None,
+            "pokazatelj": "pad NDVI (gubitak zelenila)",
+            "r": round(float(np.corrcoef(dV[grad], dT[grad])[0, 1]), 2),
+            "nagib_01": round(nagib, 2),                        # °C kad NDVI padne za 0,1
+            "gubitak_zona": int(gubitak.sum()),
+            "gubitak_dT": round(float(np.mean(dT[gubitak])), 2) if gubitak.any() else None,
+            "stabilno_zona": int(stabilno.sum()),
+            "stabilno_dT": round(float(np.mean(dT[stabilno])), 2) if stabilno.any() else None,
         }
 
     def niz(x, k, cijeli=False):
@@ -163,8 +167,8 @@ def main():
     print(f"Ljeta: {', '.join(f'{g} ({n})' for g, n in zip(rez['godine'], rez['broj']))}")
     if rez["analiza"]:
         a = rez["analiza"]
-        print(f"Gradnja i toplota {a['od']} -> {a['do']}: r = {a['r']}, +10 pp izgradjenosti = {a['nagib_10pp']:+} °C; "
-              f"nova gradnja ({a['nova_gradnja_zona']} zona): {a['nova_gradnja_dT']:+} °C, bez promjene ({a['bez_promjene_zona']}): {a['bez_promjene_dT']:+} °C")
+        print(f"Zelenilo i toplota {a['od']} -> {a['do']}: r = {a['r']}, pad NDVI za 0,1 = {a['nagib_01']:+} °C; "
+              f"gubitak zelenila ({a['gubitak_zona']} zona): {a['gubitak_dT']:+} °C, stabilno ({a['stabilno_zona']}): {a['stabilno_dT']:+} °C")
 
 
 if __name__ == "__main__":

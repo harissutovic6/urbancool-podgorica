@@ -133,7 +133,7 @@ class LjetaIGradnja(unittest.TestCase):
         _, _, b = ljeta.izracunaj_snimak(jedan(45000), jedan(dn(0.05)), jedan(dn(0.40)), jedan(dn(0.20)), jedan(0))
         self.assertTrue(np.all(b == 0))
 
-    def test_nova_gradnja_i_zagrijavanje(self):
+    def test_gubitak_zelenila_i_zagrijavanje(self):
         import ljeta
         zone = json.load(open(os.path.join(KORIJEN, "web", "podaci", "zone.geojson"), encoding="utf-8"))["features"]
         n = len(zone)
@@ -144,11 +144,11 @@ class LjetaIGradnja(unittest.TestCase):
         for g in range(2013, 2019):
             k = (g - 2013) / 5
             for d in ("07-01", "07-17"):
-                snimci.append((f"{g}-{d}", osnova + nove * 2 * k + (g % 2), np.full(n, 0.3), 0.2 + nove * 0.5 * k))
+                snimci.append((f"{g}-{d}", osnova + nove * 2 * k + (g % 2), 0.4 - nove * 0.25 * k, 0.2 + nove * 0.5 * k))
         a = ljeta.agregiraj(snimci, zone)["analiza"]
-        self.assertGreater(a["nova_gradnja_dT"], 1.0)
-        self.assertLess(abs(a["bez_promjene_dT"]), 0.3)
-        self.assertGreater(a["r"], 0.5)
+        self.assertGreater(a["gubitak_dT"], 1.0)        # zone koje su izgubile zelenilo su se zagrijale
+        self.assertLess(abs(a["stabilno_dT"]), 0.3)
+        self.assertLess(a["r"], -0.5)                    # manje zelenila -> toplije
 
 
 class Pragovi(unittest.TestCase):
