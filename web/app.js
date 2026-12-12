@@ -28,7 +28,7 @@ const stanje = {
   prikazZona: "glatko",  // "glatko" ili "kvadrati"
   podlogaRucno: false,   // korisnik je sam izabrao podlogu
 };
-let baza, serija, zone, zelenilo, naselja, nazivi, provjera, osvjezenje, mrezaUlica, stanice = [], linijeRute = null, slojNaziva, mapa, mrezaZona;
+let baza, serija, zone, zelenilo, naselja, nazivi, provjera, osvjezenje, klima, statusSistema, mrezaUlica, stanice = [], linijeRute = null, slojNaziva, mapa, mrezaZona;
 let slojZona, slojZelenila, slojNaselja, slojRute, slojLokacije, slojScenarija, legendaKontrola, grafUdio, grafSerija;
 let centriZelenila = [];
 let podloge, aktivnaPodloga, slojGlatki;
@@ -41,7 +41,7 @@ async function ucitajJSON(putanja) {
 }
 
 const podaciSpremni = (async () => {
-  [baza, serija, zone, zelenilo, naselja, nazivi, provjera, osvjezenje] = await Promise.all([
+  [baza, serija, zone, zelenilo, naselja, nazivi, provjera, osvjezenje, klima, statusSistema] = await Promise.all([
     ucitajJSON("podaci/baza_znanja.json"),
     ucitajJSON("podaci/serija.json"),
     ucitajJSON("podaci/zone.geojson"),
@@ -50,6 +50,8 @@ const podaciSpremni = (async () => {
     ucitajJSON("podaci/nazivi.json").catch(() => null), // ulice i objekti nisu obavezni
     ucitajJSON("podaci/provjera.json").catch(() => null), // provjera se pravi skriptom obrada/provjera.py
     ucitajJSON("podaci/osvjezenje.json").catch(() => null), // prodavnice, pumpe i cesme (obrada/preuzmi_osvjezenje.py)
+    ucitajJSON("podaci/klima.json").catch(() => null),      // dnevna temperatura vazduha, dopisuje se svake sedmice (obrada/klima.py)
+    ucitajJSON("podaci/status.json").catch(() => null),     // kada je sistem zadnji put radio (obrada/status.py)
   ]);
   naselja = naselja.naselja;
   izbaciSumnjiveSnimke();
@@ -570,7 +572,7 @@ function popupGradjanina(f, latlng) {
   }
   const z = najblizeZelenilo([latlng.lat, latlng.lng]);
   if (z) html += `<div class="blok"><span class="naslov">Najbliži park ili šuma</span><br>${esc(z.naziv)} (${formatUdaljenost(z.d)})</div>`;
-  html += `<div class="popup-dugmad"><button type="button" data-postavi="od">Ruta odavde</button><button type="button" data-postavi="do">Ruta dovde</button></div>`;
+  html += `<div class="popup-dugmad"><button type="button" data-postavi="od">Polazak odavde</button><button type="button" data-postavi="do">Dolazak ovdje</button></div>`;
   setTimeout(() => document.querySelectorAll(".popup-dugmad button").forEach((b) =>
     b.addEventListener("click", () => {
       postaviTacku(b.dataset.postavi, { latlng: [latlng.lat, latlng.lng], naziv: "Tačka na mapi" }, "mapa");
@@ -1107,6 +1109,54 @@ function sakrijNaziveIspodTacaka() {
   });
 }
 
+// ---------------------------------------------------------------- status automatskog sistema (dokaz kontinuiteta)
+const datumBezTacke = (d) => formatDatum(d).replace(/\.$/, "");
+
+function prikaziStatusSistema() {
+  const s = statusSistema, el = document.getElementById("status-sistema");
+  if (!s || !s.provjera) return;
+  const dan = new Date(s.provjera);
+  const kada = `${["ned", "pon", "uto", "sri", "čet", "pet", "sub"][dan.getDay()]} ${datumBezTacke(s.provjera.slice(0, 10))}`;
+  const ljeto = (m) => m >= 5 && m <= 9;
+  const sad = new Date().getMonth() + 1;
+  const dijelovi = [
+    `${s.broj_snimaka} satelitskih snimaka${s.novih_snimaka ? ` (+${s.novih_snimaka} nova)` : ""}, zadnji ${datumBezTacke(s.zadnji_snimak)}${ljeto(sad) ? "" : "; novi stižu od maja"}`,
+    s.klima_do ? `temperatura vazduha do ${datumBezTacke(s.klima_do)}${s.klima_dodano ? ` (+${s.klima_dodano} dana)` : ""}` : "",
+    s.osm ? `OpenStreetMap ${datumBezTacke(s.osm)}` : "",
+  ].filter(Boolean);
+  el.innerHTML = `<span class="tacka-status"></span><b>Automatsko ažuriranje</b> · zadnja provjera ${esc(kada)}<br>${dijelovi.map(esc).join(" · ")}`;
+  el.hidden = false;
+}
+
+// vreli dani po godinama iz serije dnevne temperature vazduha (raste svake sedmice, cijele godine)
+function napraviGrafikonKlime() {
+  const g = klima && klima.po_godini;
+  if (!g || g.length < 2) return;
+  document.getElementById("klima-blok").hidden = false;
+  new Chart(document.getElementById("graf-klima"), {
+    type: "bar",
+    data: {
+      labels: g.map(([god, n]) => (n < 360 ? `${god}*` : god)),
+      datasets: [
+        { label: "vreli dani (≥ 30 °C)", data: g.map((x) => x[2]), backgroundColor: "#ef8a2b", borderRadius: 3 },
+        { label: "vrlo vreli (≥ 35 °C)", data: g.map((x) => x[3]), backgroundColor: "#b3211b", borderRadius: 3 },
+        { label: "tropske noći (≥ 20 °C)", data: g.map((x) => x[4]), backgroundColor: "#7a5ea8", borderRadius: 3 },
+      ],
+    },
+    options: {
+      plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: "broj dana" } }, x: { grid: { display: false } } },
+    },
+  });
+  const zadnja = g.at(-1), pune = g.filter((x) => x[1] >= 360 && x !== zadnja);
+  const prosjek = (i) => Math.round(pune.reduce((a, x) => a + x[i], 0) / Math.max(1, pune.length));
+  const doDana = klima.dani.length ? datumBezTacke(klima.dani.at(-1)[0]) : "";
+  document.getElementById("klima-tekst").textContent =
+    `${zadnja[0]}. (do ${doDana}): ${zadnja[2]} vrelih dana, ${zadnja[3]} vrlo vrelih i ${zadnja[4]} tropskih noći; ` +
+    (pune.length ? `prosjek punih godina ${pune[0][0]}–${pune.at(-1)[0]}: ${prosjek(2)}, ${prosjek(3)} i ${prosjek(4)}. ` : "") +
+    `Najviši maksimum ove godine: ${zarez(zadnja[5], 1)} °C. Serija se dopunjuje automatski svake sedmice (* nepotpuna godina). Izvor: ${klima.izvor}.`;
+}
+
 // ---------------------------------------------------------------- metodologija i ogranicenja (panel "O podacima")
 function popuniMetodologiju() {
   const o = baza.pragovi.obrazlozenje, n = serija.datumi.length;
@@ -1115,6 +1165,7 @@ function popuniMetodologiju() {
     <h4>Stanje podataka</h4>
     <p>Satelitskih snimaka u analizi: <b>${n}</b>${serija.iskljuceni.length ? ` (kontrola kvaliteta je izbacila još ${serija.iskljuceni.length}: ${serija.iskljuceni.map(formatDatum).join(", ")}, jer je površina grada bila tek malo toplija od vazduha, što znači oblake ili izmaglicu)` : ""}, od ${formatDatum(serija.datumi[0])} do ${formatDatum(serija.datumi.at(-1))} (maj–septembar, samo vedri snimci). Obrada traži nove snimke Landsat 8/9 i dodaje ih u vremensku seriju; zadnja obrada: ${formatDatum(serija.azurirano)}</p>
     ${serija.tipicno ? `<p><b>Tipičan ljetni dan</b> je medijan temperature i NDVI-ja svake zone iz ${serija.tipicno.broj} snimaka od juna do avgusta (${serija.tipicno.od}–${serija.tipicno.do}). Građani vide njega, jer jedan snimak može biti neuobičajeno hladan ili vreo dan; urbanista može izabrati i pojedinačni snimak.</p>` : ""}
+    ${klima && klima.dani && klima.dani.length ? `<p>Dnevna temperatura vazduha (maksimum i minimum) prikuplja se od 1. 1. 2021. i dopisuje svake sedmice, cijele godine: ${klima.dani.length} dana, zadnji ${formatDatum(klima.dani.at(-1)[0])}.</p>` : ""}
     <h4>Izvori</h4>
     <p>Landsat 8/9 Level-2 (USGS/NASA): temperatura površine iz termalnog kanala, NDVI iz crvenog i bliskog infracrvenog kanala, oblaci uklonjeni pomoću QA kanala. OpenStreetMap: zgrade i zelene površine. Open-Meteo: prognoza vremena. Wikipedia: koordinate naselja.</p>
     <h4>Zone</h4>
@@ -1169,6 +1220,7 @@ function napraviKontrole() {
   });
 
   popuniMetodologiju();
+  prikaziStatusSistema();
 
   // urbanisti: podkartice i scenario
   document.querySelectorAll(".podkartice button").forEach((b) => b.addEventListener("click", () => promijeniPodkarticu(b.dataset.pod)));
@@ -1304,6 +1356,7 @@ function napraviGrafikone() {
   });
 
   napraviGrafikonProvjere();
+  napraviGrafikonKlime();
 
   if (serija.datumi.length < 2) {   // grafikon kroz vrijeme ima smisla tek sa bar dva snimka
     document.getElementById("graf-serija").hidden = true;
