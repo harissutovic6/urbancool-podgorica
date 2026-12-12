@@ -108,6 +108,17 @@
               <select id="datum"></select>
             </label>
           </div>
+          <div id="godine-blok" class="godine-blok" hidden>
+            <div class="godine-red">
+              <button type="button" id="godina-pusti" class="godina-pusti" aria-label="Pusti kroz godine">▶</button>
+              <label for="godina">Ljeto <b id="godina-oznaka">—</b></label>
+              <label class="potvrda"><input type="checkbox" id="godina-promjena"> promjena od prvog ljeta</label>
+            </div>
+            <input type="range" id="godina" min="0" max="5" step="1" value="0">
+            <div id="godine-oznake" class="godine-oznake"></div>
+            <p id="godine-info" class="napomena"></p>
+            <ul id="lista-promjena" class="lista-promjena"></ul>
+          </div>
           <div id="kpi" class="kpi"></div>
         </section>
 
@@ -128,6 +139,11 @@
             <h3>Ljeta kroz godine</h3>
             <canvas id="graf-serija" height="170"></canvas>
             <p id="serija-napomena" class="napomena"></p>
+            <div id="klima-blok" hidden>
+              <h3>Vreli dani po godinama</h3>
+              <canvas id="graf-klima" height="170"></canvas>
+              <p id="klima-tekst" class="napomena"></p>
+            </div>
             <div id="provjera-blok" hidden>
               <h3>Provjera: satelit i temperatura vazduha</h3>
               <canvas id="graf-provjera" height="190"></canvas>
@@ -176,6 +192,7 @@
         </div>
       </div>
 
+      <p id="status-sistema" class="status-sistema" hidden></p>
       <details class="izvori">
         <summary>O podacima i metodologiji</summary>
         <div id="metodologija" class="metodologija"></div>

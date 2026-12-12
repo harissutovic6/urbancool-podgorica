@@ -203,6 +203,7 @@ html,body{height:auto}
 #mapa{order:1;height:52svh;min-height:320px}
 .sekcija-sadrzaj{order:2}
 .izvori{order:3}
+  .status-sistema{order:3}
 }
 @media(max-width:600px){
 .logo{font-size:1.05rem}
@@ -258,3 +259,24 @@ html,body{height:auto}
 .legenda-napomena{flex-basis:100%;font-size:.74rem;color:var(--blijedo);line-height:1.35;padding:2px 0 2px}
 .legenda-napomena button{margin-left:6px;font:inherit;font-weight:800;color:#fff;background:#d6127e;border:0;border-radius:999px;padding:2px 10px;cursor:pointer}
 .legenda-mapa:has(.legenda-napomena){border-radius:16px}
+.status-sistema{margin:auto 0 0;padding:12px 16px 0;border-top:1px solid var(--linija);font-size:.74rem;line-height:1.45;color:var(--blijedo)}
+.status-sistema:not([hidden])+.izvori{margin-top:0;border-top:0}
+.status-sistema b{color:var(--tekst)}
+.tacka-status{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e9e5b;margin-right:6px;box-shadow:0 0 0 3px rgba(46,158,91,.18)}
+#klima-blok{margin-top:18px}
+.godine-blok{margin:10px 0 14px;padding:12px;border:1px solid var(--linija);border-radius:12px;background:var(--povrsina)}
+.godine-red{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.86rem}
+.godine-red label[for=godina]{font-weight:700}
+.godine-red .potvrda{margin-left:auto;font-size:.8rem}
+.godina-pusti{width:30px;height:30px;border-radius:50%;border:0;background:var(--akcent);color:#fff;font-size:.8rem;cursor:pointer}
+#godina{width:100%;margin:10px 0 0;accent-color:var(--akcent)}
+#godina.neaktivan{opacity:.45}
+.godine-oznake{display:flex;justify-content:space-between;font-size:.72rem;color:var(--blijedo);padding:0 2px}
+.godine-blok .napomena{margin:8px 0 0}
+.lista-promjena{list-style:none;margin:8px 0 0;padding:0}
+.lista-promjena .naslov-liste{display:block;font-weight:800;font-size:.82rem;margin:6px 0 4px}
+.lista-promjena button{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--linija);padding:6px 0;color:var(--tekst);font:inherit;font-size:.8rem;cursor:pointer}
+.lista-promjena .vrijednost{min-width:58px;font-weight:800;color:#b2182b}
+.lista-promjena small{color:var(--blijedo)}
+.ljeta-zone{width:100%;text-align:center;font-size:.74rem}
+.ljeta-zone td{padding:2px}
