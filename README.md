@@ -101,3 +101,17 @@ benzinske pumpe i javne česme (`web/podaci/osvjezenje.json`). Aplikacija ispod 
 a opcija „Svrati po vodu otprilike na pola puta“ računa najhladniju rutu preko stanice koja je između 30 i 70 % puta
 (dva Dijkstra stabla: od polazišta i od odredišta). Kada se stanica preporučuje, odlučuju pravila O1–O4 iz baze znanja
 (dužina rute i prognozirani maksimum).
+
+## Kontinuitet tokom cijele godine
+
+- `obrada/klima.py` svake sedmice dopisuje dnevni maksimum i minimum temperature vazduha (Open-Meteo arhiva, od 2021)
+  i računa vrele dane (≥ 30 °C), vrlo vrele (≥ 35 °C) i tropske noći (≥ 20 °C) po godinama (`web/podaci/klima.json`).
+- `obrada/status.py` na kraju svakog automatskog pokretanja upisuje kada je sistem radio i šta je dodato
+  (`web/podaci/status.json`); aplikacija to prikazuje ispod panela („Automatsko ažuriranje“).
+
+## Klizač godina: toplota i gradnja od 2013.
+
+`preuzmi_ljeta.bat` (`obrada/ljeta.py`) za svako ljeto (jun–avgust) od 2013. preuzima vedre Landsat 8/9 snimke i po zoni
+računa temperaturu površine, NDVI i udio izgrađene površine (indeks izgrađenosti NDBI − NDVI > 0, kanali B4, B5, B6).
+Rezultat `web/podaci/ljeta.json` koristi klizač godina kod urbanista (prikazi Toplota, Promjena toplote, Izgradnja), a
+analiza poredi prva i zadnja dva ljeta: koliko su se zone sa novom gradnjom zagrijale u odnosu na zone bez promjene.

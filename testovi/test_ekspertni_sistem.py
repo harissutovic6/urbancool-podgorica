@@ -98,6 +98,59 @@ class Osvjezenje(unittest.TestCase):
         self.assertNotIn("stanica", z({"duzina_km": 1.5}))                             # bez prognoze i kratko
 
 
+class Klima(unittest.TestCase):
+    def test_vreli_dani_i_tropske_noci(self):
+        import klima
+        dani = [["2025-07-01", 31.0, 21.0], ["2025-07-02", 36.2, 19.0], ["2025-07-03", 29.9, 20.0], ["2026-01-01", 5.0, -2.0]]
+        self.assertEqual(klima.statistika(dani), [["2025", 3, 2, 1, 2, 36.2], ["2026", 1, 0, 0, 0, 5.0]])
+
+    def test_dopisuje_samo_nove_dane(self):
+        import klima, tempfile
+        stari = (klima.PUTANJA, klima.preuzmi)
+        with tempfile.TemporaryDirectory() as d:
+            klima.PUTANJA = os.path.join(d, "klima.json")
+            json.dump({"dani": [["2021-01-01", 10.0, 2.0]]}, open(klima.PUTANJA, "w"))
+            pozivi = []
+            klima.preuzmi = lambda od, do: pozivi.append(od) or [[od, 12.0, 3.0]]
+            try:
+                klima.main()
+            finally:
+                klima.PUTANJA, klima.preuzmi = stari[0], stari[1]
+            self.assertEqual(pozivi, ["2021-01-02"])
+            self.assertEqual(len(json.load(open(os.path.join(d, "klima.json")))["dani"]), 2)
+
+
+class LjetaIGradnja(unittest.TestCase):
+    def test_izgradjen_piksel_po_indeksu_ndbi_minus_ndvi(self):
+        import ljeta
+        from mreza import VISINA, SIRINA
+        jedan = lambda v: np.full((VISINA, SIRINA), v, dtype=float)
+        dn = lambda refl: (refl + 0.2) / 0.0000275       # refleksija -> DN
+        # beton: NIR 0.25, SWIR 0.35 (NDBI > 0), crveni 0.2 (NDVI ~ 0.11) -> izgradjeno
+        _, _, b = ljeta.izracunaj_snimak(jedan(45000), jedan(dn(0.20)), jedan(dn(0.25)), jedan(dn(0.35)), jedan(0))
+        self.assertTrue(np.all(b == 1))
+        # trava: NIR 0.40, SWIR 0.20, crveni 0.05 -> nije izgradjeno
+        _, _, b = ljeta.izracunaj_snimak(jedan(45000), jedan(dn(0.05)), jedan(dn(0.40)), jedan(dn(0.20)), jedan(0))
+        self.assertTrue(np.all(b == 0))
+
+    def test_nova_gradnja_i_zagrijavanje(self):
+        import ljeta
+        zone = json.load(open(os.path.join(KORIJEN, "web", "podaci", "zone.geojson"), encoding="utf-8"))["features"]
+        n = len(zone)
+        rng = np.random.default_rng(0)
+        osnova, nove = rng.normal(42, 3, n), np.zeros(n, bool)
+        nove[::25] = True
+        snimci = []
+        for g in range(2013, 2019):
+            k = (g - 2013) / 5
+            for d in ("07-01", "07-17"):
+                snimci.append((f"{g}-{d}", osnova + nove * 2 * k + (g % 2), np.full(n, 0.3), 0.2 + nove * 0.5 * k))
+        a = ljeta.agregiraj(snimci, zone)["analiza"]
+        self.assertGreater(a["nova_gradnja_dT"], 1.0)
+        self.assertLess(abs(a["bez_promjene_dT"]), 0.3)
+        self.assertGreater(a["r"], 0.5)
+
+
 class Pragovi(unittest.TestCase):
     def test_srednja_vrijednost_plus_minus_pola_standardne_devijacije(self):
         zgrade = np.array([[1, 2, 3, 4, 0]])

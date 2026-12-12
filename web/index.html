@@ -109,7 +109,11 @@
             <div class="godine-red">
               <button type="button" id="godina-pusti" class="godina-pusti" aria-label="Pusti kroz godine">▶</button>
               <label for="godina">Ljeto <b id="godina-oznaka">—</b></label>
-              <label class="potvrda"><input type="checkbox" id="godina-promjena"> promjena od prvog ljeta</label>
+            </div>
+            <div class="godine-rezim" role="group" aria-label="Šta prikazuje mapa">
+              <button type="button" data-rezim="toplota" class="aktivno">Toplota</button>
+              <button type="button" data-rezim="promjena">Promjena toplote</button>
+              <button type="button" data-rezim="izgradnja" hidden>Izgradnja</button>
             </div>
             <input type="range" id="godina" min="0" max="5" step="1" value="0">
             <div id="godine-oznake" class="godine-oznake"></div>

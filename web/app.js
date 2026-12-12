@@ -15,7 +15,8 @@ const OPEN_METEO =
 const stanje = {
   sekcija: null,         // "gradjani", "urbanisti" ili null (pocetni izbor)
   datumIndeks: 0,        // snimak koji gleda urbanista
-  promjena: false,       // urbanisti: prikaz promjene relativne toplote u odnosu na prvo ljeto
+  promjena: false,       // urbanisti: prikaz promjene relativne toplote u odnosu na prva ljeta
+  izgradnja: false,      // urbanisti: prikaz udjela izgradjene povrsine u izabranom ljetu
   danIndeks: 0,          // izabrani dan prognoze
   prognoza: null,        // [{datum, tmax, tmin}] ili null ako API nije dostupan
   simulacija: false,
@@ -29,7 +30,7 @@ const stanje = {
   prikazZona: "glatko",  // "glatko" ili "kvadrati"
   podlogaRucno: false,   // korisnik je sam izabrao podlogu
 };
-let baza, serija, zone, zelenilo, naselja, nazivi, provjera, osvjezenje, klima, statusSistema, mrezaUlica, stanice = [], linijeRute = null, slojNaziva, mapa, mrezaZona;
+let baza, serija, zone, zelenilo, naselja, nazivi, provjera, osvjezenje, klima, statusSistema, ljetaPodaci, mrezaUlica, stanice = [], linijeRute = null, slojNaziva, mapa, mrezaZona;
 let slojZona, slojZelenila, slojNaselja, slojRute, slojLokacije, slojScenarija, legendaKontrola, grafUdio, grafSerija;
 let centriZelenila = [];
 let podloge, aktivnaPodloga, slojGlatki;
@@ -42,7 +43,7 @@ async function ucitajJSON(putanja) {
 }
 
 const podaciSpremni = (async () => {
-  [baza, serija, zone, zelenilo, naselja, nazivi, provjera, osvjezenje, klima, statusSistema] = await Promise.all([
+  [baza, serija, zone, zelenilo, naselja, nazivi, provjera, osvjezenje, klima, statusSistema, ljetaPodaci] = await Promise.all([
     ucitajJSON("podaci/baza_znanja.json"),
     ucitajJSON("podaci/serija.json"),
     ucitajJSON("podaci/zone.geojson"),
@@ -53,6 +54,7 @@ const podaciSpremni = (async () => {
     ucitajJSON("podaci/osvjezenje.json").catch(() => null), // prodavnice, pumpe i cesme (obrada/preuzmi_osvjezenje.py)
     ucitajJSON("podaci/klima.json").catch(() => null),      // dnevna temperatura vazduha, dopisuje se svake sedmice (obrada/klima.py)
     ucitajJSON("podaci/status.json").catch(() => null),     // kada je sistem zadnji put radio (obrada/status.py)
+    ucitajJSON("podaci/ljeta.json").catch(() => null),      // ljeta od 2013: toplota i izgradjenost po godinama (obrada/ljeta.py)
   ]);
   naselja = naselja.naselja;
   izbaciSumnjiveSnimke();
@@ -120,34 +122,44 @@ function napraviTipicnoLjeto() {
 // Za poredjenje godina koristi se RELATIVNA toplota zone: njena temperatura minus prosjek izgradjenih zona
 // tog ljeta - tako se uklanja uticaj vremena (vrelije ili blaze ljeto) i ostaje ono sto se promijenilo u gradu.
 function napraviLjetaPoGodinama() {
-  const poGodini = {};
-  serija.datumi.forEach((d, i) => { const m = Number(d.slice(5, 7)); if (m >= 6 && m <= 8) (poGodini[d.slice(0, 4)] ||= []).push(i); });
-  const medijan = (niz) => {
-    const v = niz.filter((x) => x !== null).sort((a, b) => a - b);
-    if (!v.length) return null;
-    const h = v.length >> 1;
-    return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
-  };
   const n = serija.temp[0].length, izgradjena = zone.features.map((f) => f.properties.zgrade > 0);
   serija.ljeta = [];
-  for (const god of Object.keys(poGodini).sort()) {
-    const snimci = poGodini[god];
-    if (snimci.length < 3) continue;
-    const temp = [], ndvi = [], klasa = [];
-    for (let z = 0; z < n; z++) {
-      const t = medijan(snimci.map((i) => serija.temp[i][z])), v = medijan(snimci.map((i) => serija.ndvi[i][z]));
-      temp.push(t === null ? null : Math.round(t * 10) / 10);
-      ndvi.push(v === null ? null : Math.round(v * 100) / 100);
-      klasa.push(t === null || v === null ? null
-        : KLASE.indexOf(zakljuci(baza, "klasifikacija", { temperatura: temp[z], ndvi: ndvi[z], zgrade: zone.features[z].properties.zgrade }).cinjenice.opterecenje));
+  // 1) ljeta.json: medijan po ljetu od 2013. sa udjelom izgradjene povrsine (obrada/ljeta.py)
+  // 2) inace: medijan ljetnih snimaka iz serije (od 2021, bez izgradjenosti)
+  let izvori = [];
+  if (ljetaPodaci && ljetaPodaci.godine && ljetaPodaci.godine.length >= 2) {
+    izvori = ljetaPodaci.godine.map((god, j) => ({ god, broj: ljetaPodaci.broj[j], temp: ljetaPodaci.temp[j], ndvi: ljetaPodaci.ndvi[j], izgr: ljetaPodaci.izgr[j] }));
+  } else {
+    const poGodini = {};
+    serija.datumi.forEach((d, i) => { const m = Number(d.slice(5, 7)); if (m >= 6 && m <= 8) (poGodini[d.slice(0, 4)] ||= []).push(i); });
+    const medijan = (niz) => {
+      const v = niz.filter((x) => x !== null).sort((a, b) => a - b);
+      if (!v.length) return null;
+      const h = v.length >> 1;
+      return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
+    };
+    for (const god of Object.keys(poGodini).sort()) {
+      const snimci = poGodini[god];
+      if (snimci.length < 3) continue;
+      const temp = [], ndvi = [];
+      for (let z = 0; z < n; z++) {
+        const t = medijan(snimci.map((i) => serija.temp[i][z])), v = medijan(snimci.map((i) => serija.ndvi[i][z]));
+        temp.push(t === null ? null : Math.round(t * 10) / 10);
+        ndvi.push(v === null ? null : Math.round(v * 100) / 100);
+      }
+      izvori.push({ god, broj: snimci.length, temp, ndvi, izgr: null });
     }
+  }
+  for (const { god, broj: brojSnimaka, temp, ndvi, izgr } of izvori) {
+    const klasa = temp.map((t, z) => (t === null || ndvi[z] === null ? null
+      : KLASE.indexOf(zakljuci(baza, "klasifikacija", { temperatura: t, ndvi: ndvi[z], zgrade: zone.features[z].properties.zgrade }).cinjenice.opterecenje)));
     let suma = 0, suma2 = 0, broj = 0;
     temp.forEach((t, z) => { if (t !== null && izgradjena[z]) { suma += t; suma2 += t * t; broj++; } });
     const prosjek = suma / broj, sd = Math.sqrt(suma2 / broj - prosjek * prosjek);
     const indeks = serija.temp.length;
     serija.temp[indeks] = temp; serija.ndvi[indeks] = ndvi; serija.klasa[indeks] = klasa;
     serija.ljeta.push({
-      god, indeks, broj: snimci.length, prosjek, sd,
+      god, indeks, broj: brojSnimaka, prosjek, sd, izgr,
       relativno: temp.map((t) => (t === null ? null : t - prosjek)),      // °C iznad prosjeka grada tog ljeta
       z: temp.map((t) => (t === null ? null : (t - prosjek) / sd)),       // standardizovano (bez uticaja vremena)
     });
@@ -304,6 +316,14 @@ const PALETE = {
 };
 const NIVOI_RIZIKA = ["nizak", "umjeren", "visok", "vrlo visok"];
 PALETE.promjena = ["#2166ac", "#92c5de", "#f2efe6", "#f4a582", "#b2182b"];
+PALETE.izgradnja = ["#f2f0f7", "#cbc9e2", "#9e9ac8", "#756bb1", "#54278f"];
+const BOJE_IZGRADNJE = { "< 20 %": "#f2f0f7", "20–40": "#cbc9e2", "40–60": "#9e9ac8", "60–80": "#756bb1", "> 80 % izgrađeno": "#54278f" };
+const nivoIzgradnje = (v) => (v < 20 ? 0 : v < 40 ? 1 : v < 60 ? 2 : v < 80 ? 3 : 4);
+function izgradnjaZone(id) {
+  const lj = stanje.sekcija === "urbanisti" && stanje.izgradnja && ljetoZaIndeks(stanje.datumIndeks);
+  if (!lj || !lj.izgr) return undefined;
+  return lj.izgr[id];
+}
 const BOJE_PROMJENE = { "hladnije > 2 °C": "#2166ac", "hladnije 1–2": "#92c5de", "± 1 °C": "#f2efe6", "toplije 1–2": "#f4a582", "toplije > 2 °C": "#b2182b" };
 
 // razlika relativne toplote zone: izabrano ljeto minus prvo ljeto (null ako nije rezim promjene)
@@ -323,6 +343,12 @@ function nivoZone(id) {
     if (!r) return null;
     const n = NIVOI_RIZIKA.indexOf(r.cinjenice.rizik);
     return { paleta: "rizik", nivo: n, alfa: [0.12, 0.38, 0.52, 0.62][n] };   // gradjanima se isticu samo toplija mjesta
+  }
+  const iz = izgradnjaZone(id);
+  if (iz !== undefined) {
+    if (iz === null) return null;
+    const n = nivoIzgradnje(iz);
+    return { paleta: "izgradnja", nivo: n, alfa: [0.04, 0.4, 0.55, 0.65, 0.75][n] };
   }
   const d = promjenaZone(id);
   if (d !== undefined) {
@@ -565,6 +591,11 @@ function napraviMapu() {
 
 function stilZone(f) {
   let boja = null;
+  const iz = izgradnjaZone(f.id);
+  if (iz !== undefined) {
+    return iz === null ? { stroke: false, fillOpacity: 0 }
+      : { stroke: false, fillColor: PALETE.izgradnja[nivoIzgradnje(iz)], fillOpacity: [0.04, 0.4, 0.55, 0.65, 0.75][nivoIzgradnje(iz)] };
+  }
   const d = promjenaZone(f.id);
   if (d !== undefined) {
     return d === null ? { stroke: false, fillOpacity: 0 }
@@ -622,8 +653,9 @@ function popupUrbanista(f) {
       const v = l.relativno[id];
       return `<td>${l.god.slice(2)}<br><b>${v === null ? "–" : (v > 0 ? "+" : "") + zarez(v, 1)}</b></td>`;
     }).join("");
-    html += `<div class="blok"><span class="naslov">Relativna toplota po ljetima (°C iznad prosjeka grada)</span>
-      <table class="ljeta-zone"><tr>${red}</tr></table></div>`;
+    const redIzgr = serija.ljeta[0].izgr ? `<tr class="izgr-red">${serija.ljeta.map((l) => `<td>${l.izgr[id] === null ? "–" : l.izgr[id] + "%"}</td>`).join("")}</tr>` : "";
+    html += `<div class="blok"><span class="naslov">Po ljetima: relativna toplota (°C iznad prosjeka grada)${redIzgr ? " i izgrađenost" : ""}</span>
+      <div class="ljeta-skrol"><table class="ljeta-zone"><tr>${red}</tr>${redIzgr}</table></div></div>`;
   }
 
   const sc = stanje.scenario && stanje.scenario.zone.get(id);
@@ -1339,14 +1371,20 @@ function napraviKlizacGodina() {
   blok.hidden = false;
   const k = document.getElementById("godina");
   k.max = lj.length - 1;
-  document.getElementById("godine-oznake").innerHTML = lj.map((l) => `<span>${l.god}</span>`).join("");
+  // oznake godina: kad ih je mnogo, svaka druga (prva i zadnja uvijek)
+  document.getElementById("godine-oznake").innerHTML = lj.map((l, i) =>
+    `<span>${lj.length <= 8 || i % 2 === 0 || i === lj.length - 1 ? l.god : ""}</span>`).join("");
   k.addEventListener("input", () => izaberiDatum(lj[Number(k.value)].indeks));
-  document.getElementById("godina-promjena").parentElement.lastChild.textContent = ` promjena od ${serija.ljetaOsnova.opis}`;
-  document.getElementById("godina-promjena").addEventListener("change", (e) => {
-    stanje.promjena = e.target.checked;
-    if (stanje.promjena && !ljetoZaIndeks(stanje.datumIndeks)) izaberiDatum(lj.at(-1).indeks);
+  const imaIzgradnju = !!lj[0].izgr;
+  document.querySelector('[data-rezim="izgradnja"]').hidden = !imaIzgradnju;
+  document.querySelector('[data-rezim="promjena"]').title = `Promjena u odnosu na ${serija.ljetaOsnova.opis}`;
+  document.querySelectorAll("[data-rezim]").forEach((d) => d.addEventListener("click", () => {
+    stanje.promjena = d.dataset.rezim === "promjena";
+    stanje.izgradnja = d.dataset.rezim === "izgradnja";
+    document.querySelectorAll("[data-rezim]").forEach((x) => x.classList.toggle("aktivno", x === d));
+    if ((stanje.promjena || stanje.izgradnja) && !ljetoZaIndeks(stanje.datumIndeks)) izaberiDatum(lj.at(-1).indeks);
     else { osvjeziKlizacGodina(); osvjezi(); }
-  });
+  }));
   let tajmer = null;
   const pusti = document.getElementById("godina-pusti");
   pusti.addEventListener("click", () => {
@@ -1359,7 +1397,8 @@ function napraviKlizacGodina() {
     };
     korak();
     tajmer = setInterval(korak, 1400);
-  });  osvjeziKlizacGodina();
+  });
+  osvjeziKlizacGodina();
 }
 
 function osvjeziKlizacGodina() {
@@ -1370,34 +1409,47 @@ function osvjeziKlizacGodina() {
   k.classList.toggle("neaktivan", i < 0);
   if (i >= 0) k.value = i;
   document.getElementById("godina-oznaka").textContent = i >= 0 ? lj[i].god : "—";
-  const info = document.getElementById("godine-info");
+  const info = document.getElementById("godine-info"), o = serija.ljetaOsnova;
   if (i < 0) { info.innerHTML = "Pomjerite klizač da vidite pojedinačna ljeta."; document.getElementById("lista-promjena").innerHTML = ""; return; }
-  info.innerHTML = stanje.promjena
-    ? (i < serija.ljetaOsnova.broj ? `Izaberite ljeto poslije ${serija.ljetaOsnova.opis} da vidite promjenu.`
-      : `Crveno: zona se ${lj[i].god}. zagrijava više u odnosu na ostatak grada nego ${serija.ljetaOsnova.opis}. (prosjek), plavo: manje. Uticaj vremena je uklonjen: svako ljeto je standardizovano (prosjek i rasipanje temperatura grada tog ljeta).`)
-    : `Ljeto ${lj[i].god}: medijan ${lj[i].broj} snimaka; prosjek izgrađenih zona ${zarez(lj[i].prosjek, 1)} °C.`;
+  if (stanje.izgradnja) {
+    const a = ljetaPodaci && ljetaPodaci.analiza;
+    info.innerHTML = `Ljubičasto: koliki dio zone je izgrađen (beton, asfalt, krovovi) u ljeto ${lj[i].god}, prepoznato sa satelita (indeks NDBI). Pustite ▶ da vidite kako grad raste.` +
+      (a ? `<span class="analiza-gradnje"><b>Gradnja i toplota ${a.od} → ${a.do}:</b> zone sa novom gradnjom (+20 procentnih poena ili više, ${a.nova_gradnja_zona} zona) zagrijale su se u prosjeku <b>${a.nova_gradnja_dT > 0 ? "+" : ""}${zarez(a.nova_gradnja_dT, 1)} °C</b> u odnosu na ostatak grada, a zone bez promjene ${a.bez_promjene_dT > 0 ? "+" : ""}${zarez(a.bez_promjene_dT, 1)} °C. Svakih +10 procentnih poena izgrađenosti ≈ ${a.nagib_10pp > 0 ? "+" : ""}${zarez(a.nagib_10pp, 2)} °C (korelacija r = ${zarez(a.r, 2)}).</span>` : "");
+  } else if (stanje.promjena) {
+    info.innerHTML = i < o.broj ? `Izaberite ljeto poslije ${o.opis} da vidite promjenu.`
+      : `Crveno: zona se ${lj[i].god}. zagrijava više u odnosu na ostatak grada nego ${o.opis}. (prosjek), plavo: manje. Uticaj vremena je uklonjen: svako ljeto je standardizovano (prosjek i rasipanje temperatura grada tog ljeta).`;
+  } else {
+    info.innerHTML = `Ljeto ${lj[i].god}: medijan ${lj[i].broj} snimaka; prosjek izgrađenih zona ${zarez(lj[i].prosjek, 1)} °C.`;
+  }
   napraviListuPromjena(i);
 }
 
-// zone koje su najvise zatoplile u odnosu na prvo ljeto (relativno), sa promjenom zelenila (NDVI)
+// liste uz klizac: najvise zatoplile zone (promjena) ili najvise nove gradnje (izgradnja)
 function napraviListuPromjena(i) {
-  const el = document.getElementById("lista-promjena"), lj = serija.ljeta;
-  if (!stanje.promjena || i < serija.ljetaOsnova.broj) { el.innerHTML = ""; return; }
+  const el = document.getElementById("lista-promjena"), lj = serija.ljeta, o = serija.ljetaOsnova;
+  if (!(stanje.promjena || stanje.izgradnja) || i < o.broj) { el.innerHTML = ""; return; }
   const prvi = lj[0], sad = lj[i], ndviA = serija.ndvi[prvi.indeks], ndviB = serija.ndvi[sad.indeks];
+  const izgrA = (id) => (prvi.izgr && lj[1].izgr && prvi.izgr[id] !== null && lj[1].izgr[id] !== null ? (prvi.izgr[id] + lj[1].izgr[id]) / 2 : null);
   const kandidati = [];
   zone.features.forEach((f) => {
     const d = promjenaZaLjeto(sad, f.id);
     // samo gradski dio: zone sa zgradama unutar naselja (polja na periferiji mijenjaju se zbog zetve, ne gradnje)
     if (d === null || f.properties.zgrade < baza.pragovi.zgrade_niska || naseljeZa(f.id) == null) return;
-    kandidati.push({ f, d, dn: ndviB[f.id] - ndviA[f.id] });
+    const a = izgrA(f.id), di = a === null || !sad.izgr || sad.izgr[f.id] === null ? null : sad.izgr[f.id] - a;
+    kandidati.push({ f, d, di, dn: ndviB[f.id] - ndviA[f.id] });
   });
-  kandidati.sort((x, y) => y.d - x.d);
-  el.innerHTML = `<span class="naslov-liste">Najviše zatoplile zone ${serija.ljetaOsnova.opis} → ${sad.god}</span>` + kandidati.slice(0, 6).map(({ f, d, dn }) => {
+  const poGradnji = stanje.izgradnja;
+  if (poGradnji) kandidati.sort((x, y) => (y.di ?? -999) - (x.di ?? -999)); else kandidati.sort((x, y) => y.d - x.d);
+  const naslov = poGradnji ? `Najviše nove izgradnje ${o.opis} → ${sad.god}` : `Najviše zatoplile zone ${o.opis} → ${sad.god}`;
+  el.innerHTML = `<span class="naslov-liste">${naslov}</span>` + kandidati.slice(0, 6).map(({ f, d, di, dn }) => {
     const ni = naseljeZa(f.id), n = ni === null || ni === undefined ? "van naselja" : naselja[ni].naziv;
-    const zakljucak = dn <= -0.05 ? "manje zelenila: moguća nova gradnja ili uklonjeno rastinje" : "zelenilo slično: moguć novi krov, asfalt ili parking";
+    const opis = di !== null
+      ? `izgrađenost ${di >= 0 ? "+" : ""}${Math.round(di)} p.p. · toplota ${d >= 0 ? "+" : ""}${zarez(d, 1)} °C`
+      : `NDVI ${zarez(ndviA[f.id], 2)} → ${zarez(ndviB[f.id], 2)} · ${dn <= -0.05 ? "manje zelenila: moguća nova gradnja ili uklonjeno rastinje" : "zelenilo slično: moguć novi krov, asfalt ili parking"}`;
+    const glavno = poGradnji && di !== null ? `+${Math.round(di)} p.p.` : `${d >= 0 ? "+" : ""}${zarez(d, 1)} °C`;
     return `<li><button type="button" data-zona="${f.id}">
-      <span class="vrijednost">+${zarez(d, 1)} °C</span>
-      <span><b>${esc(n)}</b>, zona ${f.id}<br><small>NDVI ${zarez(ndviA[f.id], 2)} → ${zarez(ndviB[f.id], 2)} · ${zakljucak}</small></span></button></li>`;
+      <span class="vrijednost${poGradnji ? " gradnja" : ""}">${glavno}</span>
+      <span><b>${esc(n)}</b>, zona ${f.id}<br><small>${opis}</small></span></button></li>`;
   }).join("");
   el.querySelectorAll("button[data-zona]").forEach((b) => b.addEventListener("click", () => {
     const f = zone.features[Number(b.dataset.zona)];
@@ -1417,7 +1469,9 @@ function osvjeziLegendu() {
   const rizik = prikaziRizikDanas();
   const ljetoGradjanima = stanje.sekcija === "gradjani" && !rizik;
   const ljPromjena = stanje.sekcija === "urbanisti" && stanje.promjena && ljetoZaIndeks(stanje.datumIndeks);
-  let html = ljPromjena ? legenda(`Promjena relativne toplote ${serija.ljetaOsnova.opis} → ${ljPromjena.god}`, BOJE_PROMJENE)
+  const ljIzgr = stanje.sekcija === "urbanisti" && stanje.izgradnja && ljetoZaIndeks(stanje.datumIndeks);
+  let html = ljIzgr && ljIzgr.izgr ? legenda(`Izgrađena površina, ljeto ${ljIzgr.god}`, BOJE_IZGRADNJE)
+    : ljPromjena ? legenda(`Promjena relativne toplote ${serija.ljetaOsnova.opis} → ${ljPromjena.god}`, BOJE_PROMJENE)
     : rizik ? legenda(stanje.simulacija ? `Toplotni rizik, simulirani dan ${stanje.simTemp}\u00a0°C` : "Toplotni rizik danas", BOJE_RIZIKA)
     : legenda(ljetoGradjanima ? "Tipičan ljetni dan" : "Toplotno opterećenje", BOJE_OPTERECENJA);
   if (stanje.sekcija === "gradjani" && (stanje.ruta.od || stanje.ruta.do))
