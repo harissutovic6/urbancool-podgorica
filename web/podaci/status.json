@@ -1,11 +1,11 @@
 {
- "provjera": "2026-12-11T02:43+00:00",
- "nacin": "rucno",
+ "provjera": "2026-12-14T22:41+00:00",
+ "nacin": "schedule",
  "broj_snimaka": 128,
  "novih_snimaka": 0,
  "zadnji_snimak": "2026-09-29",
  "osm": "2026-12-10",
- "klima_do": null,
- "klima_dodano": 0,
- "broj_provjera": 1
+ "klima_do": "2026-12-09",
+ "klima_dodano": 2169,
+ "broj_provjera": 2
 }
